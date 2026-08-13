@@ -1,31 +1,227 @@
-# Built things
-_Debug/
-Compiled/
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>แอป รายการสิ่งที่ต้องทำ</title>
+  <meta name="description" content="เว็บแอปภาษาไทยสำหรับจัดการรายการสิ่งที่ต้องทำ — เพิ่ม แก้ไข ลบ และบันทึกอัตโนมัติ" />
 
-# AudioCache can be rebuilt from sources
-AudioCache/
+  <style>
+    :root{
+      --bg:#f6f8fb;
+      --card:#ffffff;
+      --muted:#6b7280;
+      --accent:#2563eb;
+      --danger:#ef4444;
+      --success:#10b981;
+      font-family: Inter, system-ui, Roboto, "Noto Sans Thai", "Segoe UI", sans-serif;
+    }
+    *{box-sizing:border-box}
+    body{
+      margin:0;
+      background:linear-gradient(180deg,#eef2ff 0%, var(--bg) 100%);
+      min-height:100vh;
+      display:flex;
+      align-items:flex-start;
+      justify-content:center;
+      padding:32px 16px;
+      color:#0f172a;
+    }
+    .container{
+      width:100%;
+      max-width:820px;
+    }
+    header{
+      text-align:center;
+      margin-bottom:18px;
+    }
+    h1{
+      margin:6px 0 4px;
+      font-size:1.5rem;
+    }
+    p.lead{margin:0;color:var(--muted)}
 
-# Lockfile
-_OpenInEditor.lock
+    .card{
+      background:var(--card);
+      border-radius:12px;
+      padding:18px;
+      box-shadow:0 6px 20px rgba(16,24,40,0.06);
+    }
 
-# User settings
-Game.agf.user
-*.crm.user
+    form.add-form{
+      display:flex;
+      gap:8px;
+      margin-bottom:12px;
+    }
+    .add-input{
+      flex:1;
+      padding:10px 12px;
+      border-radius:8px;
+      border:1px solid #e6e9ef;
+      font-size:1rem;
+    }
+    .btn{
+      background:var(--accent);
+      color:white;
+      border:none;
+      padding:10px 14px;
+      border-radius:8px;
+      cursor:pointer;
+      font-weight:600;
+    }
+    .btn.secondary{
+      background:#f1f5f9;
+      color:#0f172a;
+      border:1px solid #e6e9ef;
+    }
+    .controls{
+      display:flex;
+      gap:8px;
+      margin-bottom:12px;
+      flex-wrap:wrap;
+    }
 
-# Backups
-Game.agf.bak
-backup_acsprset.spr
+    .list{
+      list-style:none;
+      padding:0;
+      margin:0;
+      max-height:48vh;
+      overflow:auto;
+    }
+    .item{
+      display:flex;
+      gap:12px;
+      align-items:center;
+      padding:10px;
+      border-radius:8px;
+      border:1px solid #f0f3f8;
+      margin-bottom:8px;
+    }
+    .item.done{
+      background:linear-gradient(90deg, #f0fdf4, #f8fffb);
+      color:rgba(15,23,42,0.7);
+      text-decoration:line-through;
+    }
+    .item .text{flex:1}
+    .small{
+      font-size:.9rem;
+      color:var(--muted);
+    }
+    .actions button{
+      background:none;
+      border:none;
+      cursor:pointer;
+      padding:6px;
+      margin-left:4px;
+      border-radius:6px;
+    }
+    .actions button:hover{background:#f3f4f6}
+    .tag{
+      display:inline-block;
+      font-size:.75rem;
+      color:#065f46;
+      background:#ecfdf5;
+      padding:4px 8px;
+      border-radius:999px;
+      margin-left:8px;
+      border:1px solid #bbf7d0;
+    }
 
-# Memory dumps
-*.dmp
+    footer.status{
+      margin-top:12px;
+      display:flex;
+      justify-content:space-between;
+      align-items:center;
+      gap:8px;
+      flex-wrap:wrap;
+    }
 
-# Temporary files
-# temporarily created during sprite or room background compression
-~aclzw.tmp
-# temporary, main game data, before getting packed into exe
-game28.dta
-# temporary build of the game before being moved to Compiled/ folder
-*.exe
+    @media (max-width:520px){
+      h1{font-size:1.25rem}
+      .add-form{flex-direction:column}
+      .btn{width:100%}
+      .controls{flex-direction:column}
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>แอป รายการสิ่งที่ต้องทำ</h1>
+      <p class="lead">เพิ่ม แก้ไข ลบ และบันทึกรายการโดยอัตโนมัติ (ภาษาไทย)</p>
+    </header>
 
-# Log files
-warnings.log
+    <section class="card" aria-labelledby="todo-heading">
+      <form id="addForm" class="add-form" aria-label="เพิ่มรายการใหม่">
+        <input id="newText" class="add-input" placeholder="พิมพ์สิ่งที่ต้องทำแล้วกด เพิ่ม..." aria-label="รายการใหม่" />
+        <button type="submit" class="btn" id="addBtn">เพิ่ม</button>
+      </form>
+
+      <div class="controls" role="toolbar" aria-label="ตัวกรองและการจัดการ">
+        <div>
+          <label class="small">กรอง: </label>
+          <select id="filter">
+            <option value="all">ทั้งหมด</option>
+            <option value="active">ยังไม่เสร็จ</option>
+            <option value="done">เสร็จแล้ว</option>
+          </select>
+        </div>
+
+        <div style="margin-left:auto;display:flex;gap:8px">
+          <button id="clearDone" class="btn secondary" title="ลบรายการที่ทำเสร็จแล้ว">ลบที่เสร็จแล้ว</button>
+          <button id="exportBtn" class="btn secondary" title="ดาวน์โหลดไฟล์ JSON ของรายการ">ส่งออก</button>
+          <button id="importBtn" class="btn secondary" title="นำเข้า JSON" >นำเข้า</button>
+          <input id="importFile" type="file" accept="application/json" style="display:none" />
+        </div>
+      </div>
+
+      <ul id="list" class="list" aria-live="polite"></ul>
+
+      <footer class="status small">
+        <div id="counts">0 รายการ (0 ยังไม่เสร็จ)</div>
+        <div>บันทึกบนอุปกรณ์ของคุณ • <span class="small">ไม่แชร์ข้อมูลภายนอก</span></div>
+      </footer>
+    </section>
+
+    <p style="margin-top:12px" class="small">ต้องการฟีเจอร์อื่นๆ เช่น จัดหมวดหมู่ ปฏิทิน หรือซิงก์กับเซิร์ฟเวอร์ไหม? บอกผมได้เลย</p>
+  </div>
+
+  <script>
+    // โค้ด JavaScript: จัดการรายการ, localStorage, นำเข้า/ส่งออก
+    const STORAGE_KEY = 'thai_todo_app_v1';
+    let todos = [];
+
+    const el = id => document.getElementById(id);
+    const listEl = el('list');
+    const countsEl = el('counts');
+    const filterEl = el('filter');
+    const importFileEl = el('importFile');
+
+    function save(){
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(todos));
+      render();
+    }
+
+    function load(){
+      try{
+        const raw = localStorage.getItem(STORAGE_KEY);
+        todos = raw ? JSON.parse(raw) : [];
+      }catch(e){
+        console.error('โหลดข้อมูลล้มเหลว', e);
+        todos = [];
+      }
+      render();
+    }
+
+    function uid(){return Date.now().toString(36) + Math.random().toString(36).slice(2,6)}
+
+    function addTodo(text){
+      if(!text || !text.trim()) return;
+      todos.unshift({
+        id: uid(),
+        text: text.trim(),
+        done: false,
+        createdAt: new Date().toISOString()
+      });
+      save();*
+

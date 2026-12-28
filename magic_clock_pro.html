@@ -1,0 +1,483 @@
+นี่คือโค้ดแอปพลิเคชันนาฬิกาดิจิทัลและจับเวลาสไตล์ Magic OS ฉบับจัดเต็ม (โค้ดแบบยาวและครบถ้วนในไฟล์เดียว) ที่เพิ่มฟีเจอร์เข้ามาแบบครบเครื่อง ทั้งนาฬิกาบอกเวลา Real-time, ระบบจับเวลาเดินหน้า (Stopwatch), ระบบนับถอยหลัง (Countdown Timer), การเปลี่ยนโหมดสี (Theme Switcher), และเอฟเฟกต์อนิเมชันแบบกระจกใส (Glassmorphism) ลื่นไหลสบายตาครับ
+คุณสามารถคัดลอกโค้ดทั้งหมดนี้ไปบันทึกเป็นไฟล์ชื่อ magic_clock_pro.html แล้วเปิดผ่านเบราว์เซอร์ได้ทันทีครับ
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Magic OS - Ultimate Clock & Timer</title>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-gradient: linear-gradient(135deg, #090d16 0%, #171c30 50%, #251636 100%);
+            --glass-bg: rgba(255, 255, 255, 0.05);
+            --glass-border: rgba(255, 255, 255, 0.1);
+            --glass-hover: rgba(255, 255, 255, 0.09);
+            --text-main: #f8fafc;
+            --text-muted: #94a3b8;
+            --accent: #8b5cf6;
+            --accent-glow: rgba(139, 92, 246, 0.4);
+            --btn-bg: rgba(255, 255, 255, 0.07);
+        }
+
+        [data-theme="blue"] {
+            --bg-gradient: linear-gradient(135deg, #050b14 0%, #0f1c3f 50%, #0a2540 100%);
+            --accent: #3b82f6;
+            --accent-glow: rgba(59, 130, 246, 0.4);
+        }
+
+        [data-theme="emerald"] {
+            --bg-gradient: linear-gradient(135deg, #02120a 0%, #062c1a 50%, #04231b 100%);
+            --accent: #10b981;
+            --accent-glow: rgba(16, 185, 129, 0.4);
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Outfit', sans-serif;
+            transition: background 0.3s ease, border-color 0.3s ease;
+        }
+
+        body {
+            background: var(--bg-gradient);
+            color: var(--text-main);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+            overflow-x: hidden;
+            position: relative;
+        }
+
+        /* Background Animated Glow Blobs */
+        .blob {
+            position: absolute;
+            width: 350px;
+            height: 350px;
+            border-radius: 50%;
+            filter: blur(90px);
+            z-index: -1;
+            opacity: 0.4;
+            animation: floatBlob 10s infinite alternate ease-in-out;
+        }
+        .blob-1 { top: 10%; left: 10%; background: var(--accent); }
+        .blob-2 { bottom: 10%; right: 10%; background: #ec4899; animation-delay: -5s; }
+
+        @keyframes floatBlob {
+            0% { transform: translate(0, 0) scale(1); }
+            100% { transform: translate(30px, 40px) scale(1.1); }
+        }
+
+        .app-container {
+            width: 100%;
+            max-width: 480px;
+            background: var(--glass-bg);
+            backdrop-filter: blur(30px);
+            -webkit-backdrop-filter: blur(30px);
+            border: 1px solid var(--glass-border);
+            border-radius: 36px;
+            padding: 32px;
+            box-shadow: 0 30px 60px rgba(0, 0, 0, 0.4);
+            position: relative;
+        }
+
+        /* Top Bar: Theme Switcher & Title */
+        .top-bar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 24px;
+        }
+
+        .app-title {
+            font-size: 18px;
+            font-weight: 600;
+            letter-spacing: 0.5px;
+            background: linear-gradient(to right, #fff, var(--text-muted));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .theme-picker {
+            display: flex;
+            gap: 6px;
+        }
+
+        .theme-dot {
+            width: 16px;
+            height: 16px;
+            border-radius: 50%;
+            cursor: pointer;
+            border: 2px solid rgba(255,255,255,0.2);
+            transition: transform 0.2s;
+        }
+        .theme-dot:hover { transform: scale(1.2); }
+        .dot-purple { background: #8b5cf6; }
+        .dot-blue { background: #3b82f6; }
+        .dot-emerald { background: #10b981; }
+
+        /* Navigation Tabs */
+        .nav-tabs {
+            display: flex;
+            background: rgba(0, 0, 0, 0.2);
+            border-radius: 16px;
+            padding: 4px;
+            margin-bottom: 24px;
+            border: 1px solid var(--glass-border);
+        }
+
+        .tab-btn {
+            flex: 1;
+            background: transparent;
+            border: none;
+            color: var(--text-muted);
+            padding: 10px;
+            font-size: 14px;
+            font-weight: 500;
+            border-radius: 12px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        .tab-btn.active {
+            background: var(--glass-bg);
+            color: var(--text-main);
+            box-shadow: 0 4px 12px rgba(0,0,0,0.2);
+            border: 1px solid var(--glass-border);
+        }
+
+        /* Panel Sections */
+        .panel {
+            display: none;
+            animation: fadeIn 0.4s ease forwards;
+        }
+        .panel.active {
+            display: block;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(8px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        /* Clock Display Style */
+        .clock-card {
+            background: rgba(255, 255, 255, 0.03);
+            border: 1px solid var(--glass-border);
+            border-radius: 24px;
+            padding: 30px 20px;
+            text-align: center;
+            margin-bottom: 20px;
+        }
+
+        .time-display {
+            font-size: 56px;
+            font-weight: 700;
+            letter-spacing: 2px;
+            background: linear-gradient(135deg, #fff 30%, var(--accent) 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            line-height: 1.1;
+        }
+
+        .date-display {
+            font-size: 15px;
+            color: var(--text-muted);
+            margin-top: 10px;
+            font-weight: 400;
+        }
+
+        /* Secondary Widget Details */
+        .info-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 12px;
+        }
+
+        .info-box {
+            background: rgba(255, 255, 255, 0.03);
+            border: 1px solid var(--glass-border);
+            border-radius: 18px;
+            padding: 16px;
+            text-align: center;
+        }
+
+        .info-label {
+            font-size: 12px;
+            color: var(--text-muted);
+            margin-bottom: 4px;
+        }
+
+        .info-value {
+            font-size: 18px;
+            font-weight: 600;
+        }
+
+        /* Stopwatch & Timer Controls */
+        .timer-display {
+            font-size: 60px;
+            font-weight: 700;
+            text-align: center;
+            letter-spacing: 2px;
+            margin: 20px 0;
+            background: linear-gradient(135deg, #fff 30%, var(--accent) 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .btn-group {
+            display: flex;
+            gap: 10px;
+            margin-top: 15px;
+        }
+
+        .magic-btn {
+            flex: 1;
+            background: var(--accent);
+            color: white;
+            border: none;
+            border-radius: 16px;
+            padding: 14px;
+            font-size: 15px;
+            font-weight: 600;
+            cursor: pointer;
+            box-shadow: 0 8px 20px -4px var(--accent-glow);
+            transition: all 0.3s ease;
+        }
+
+        .magic-btn:hover {
+            opacity: 0.9;
+            transform: translateY(-2px);
+        }
+
+        .magic-btn.secondary {
+            background: var(--btn-bg);
+            border: 1px solid var(--glass-border);
+            box-shadow: none;
+            color: var(--text-main);
+        }
+
+        .magic-btn.secondary:hover {
+            background: var(--glass-hover);
+        }
+
+        /* Input for Countdown */
+        .input-row {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 15px;
+        }
+
+        input {
+            flex: 1;
+            background: rgba(0, 0, 0, 0.2);
+            border: 1px solid var(--glass-border);
+            border-radius: 14px;
+            padding: 12px 16px;
+            color: var(--text-main);
+            font-size: 16px;
+            outline: none;
+            text-align: center;
+        }
+
+        input:focus {
+            border-color: var(--accent);
+            box-shadow: 0 0 10px var(--accent-glow);
+        }
+    </style>
+</head>
+<body data-theme="purple">
+
+    <div class="blob blob-1"></div>
+    <div class="blob blob-2"></div>
+
+    <div class="app-container">
+        <!-- Top Bar -->
+        <div class="top-bar">
+            <div class="app-title">Magic Clock OS</div>
+            <div class="theme-picker">
+                <div class="theme-dot dot-purple" onclick="setTheme('purple')" title="Purple Glow"></div>
+                <div class="theme-dot dot-blue" onclick="setTheme('blue')" title="Ocean Blue"></div>
+                <div class="theme-dot dot-emerald" onclick="setTheme('emerald')" title="Emerald Green"></div>
+            </div>
+        </div>
+
+        <!-- Navigation Tabs -->
+        <div class="nav-tabs">
+            <button class="tab-btn active" onclick="switchTab('clock', this)">นาฬิกา</button>
+            <button class="tab-btn" onclick="switchTab('stopwatch', this)">จับเวลา</button>
+            <button class="tab-btn" onclick="switchTab('timer', this)">นับถอยหลัง</button>
+        </div>
+
+        <!-- Panel 1: Clock -->
+        <div id="clock-panel" class="panel active">
+            <div class="clock-card">
+                <div id="main-time" class="time-display">00:00:00</div>
+                <div id="main-date" class="date-display">กำลังโหลด...</div>
+            </div>
+            <div class="info-grid">
+                <div class="info-box">
+                    <div class="info-label">โซนเวลา</div>
+                    <div class="info-value">GMT+7 (ICT)</div>
+                </div>
+                <div class="info-box">
+                    <div class="info-label">สถานะระบบ</div>
+                    <div class="info-value" style="color: #10b981;">● ปกติ</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Panel 2: Stopwatch -->
+        <div id="stopwatch-panel" class="panel">
+            <div class="clock-card" style="padding: 20px;">
+                <div id="sw-display" class="timer-display">00:00:00</div>
+            </div>
+            <div class="btn-group">
+                <button id="sw-start-btn" class="magic-btn" onclick="toggleStopwatch()">เริ่ม</button>
+                <button class="magic-btn secondary" onclick="resetStopwatch()">รีเซ็ต</button>
+            </div>
+        </div>
+
+        <!-- Panel 3: Countdown Timer -->
+        <div id="timer-panel" class="panel">
+            <div class="input-row">
+                <input type="number" id="timer-input" placeholder="ใส่เวลา (นาที)" min="1" value="5">
+            </div>
+            <div class="clock-card" style="padding: 10px;">
+                <div id="cd-display" class="timer-display">05:00</div>
+            </div>
+            <div class="btn-group">
+                <button id="cd-start-btn" class="magic-btn" onclick="toggleCountdown()">เริ่มนับ</button>
+                <button class="magic-btn secondary" onclick="resetCountdown()">รีเซ็ต</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // --- Theme Switcher ---
+        function setTheme(themeName) {
+            document.body.setAttribute('data-theme', themeName);
+        }
+
+        // --- Tab Switcher ---
+        function switchTab(tabName, btnElement) {
+            document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+            document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+            
+            document.getElementById(tabName + '-panel').classList.add('active');
+            btnElement.classList.add('active');
+        }
+
+        // --- Real-time Clock ---
+        function updateClock() {
+            const now = new Date();
+            document.getElementById('main-time').innerText = now.toLocaleTimeString('th-TH', { hour12: false });
+            document.getElementById('main-date').innerText = now.toLocaleDateString('th-TH', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
+        }
+        setInterval(updateClock, 1000);
+        updateClock();
+
+        // --- Stopwatch Logic ---
+        let swSeconds = 0;
+        let swInterval = null;
+        let swRunning = false;
+
+        function toggleStopwatch() {
+            const btn = document.getElementById('sw-start-btn');
+            if (!swRunning) {
+                swRunning = true;
+                btn.innerText = 'หยุด';
+                btn.style.background = '#ef4444';
+                swInterval = setInterval(() => {
+                    swSeconds++;
+                    let m = Math.floor(swSeconds / 60).toString().padStart(2, '0');
+                    let s = (swSeconds % 60).toString().padStart(2, '0');
+                    let h = Math.floor(swSeconds / 3600).toString().padStart(2, '0');
+                    document.getElementById('sw-display').innerText = `${h}:${m}:${s}`;
+                }, 1000);
+            } else {
+                swRunning = false;
+                btn.innerText = 'เริ่มต่อ';
+                btn.style.background = 'var(--accent)';
+                clearInterval(swInterval);
+            }
+        }
+
+        function resetStopwatch() {
+            clearInterval(swInterval);
+            swRunning = false;
+            swSeconds = 0;
+            document.getElementById('sw-display').innerText = '00:00:00';
+            const btn = document.getElementById('sw-start-btn');
+            btn.innerText = 'เริ่ม';
+            btn.style.background = 'var(--accent)';
+        }
+
+        // --- Countdown Timer Logic ---
+        let cdSeconds = 300;
+        let cdInterval = null;
+        let cdRunning = false;
+
+        function formatCdTime(totalSec) {
+            let m = Math.floor(totalSec / 60).toString().padStart(2, '0');
+            let s = (totalSec % 60).toString().padStart(2, '0');
+            return `${m}:${s}`;
+        }
+
+        function toggleCountdown() {
+            const btn = document.getElementById('cd-start-btn');
+            const input = document.getElementById('timer-input');
+
+            if (!cdRunning) {
+                if (cdSeconds <= 0 || input.value) {
+                    let mins = parseInt(input.value) || 5;
+                    cdSeconds = mins * 60;
+                }
+                cdRunning = true;
+                input.disabled = true;
+                btn.innerText  'หยุด'             btn.style.background = '#ef4444';
+
+                cdInterval = setInterval(() => {
+                    if (cdSeconds > 0) {
+                        cdSeconds--;
+                        document.getElementById('cd-display').innerText = formatCdTime(cdSeconds);
+                    } else {
+                        clearInterval(cdInterval);
+                        cdRunning = false;
+                        input.disabled = false;
+                        btn.innerText = 'เริ่มนับ';
+                        btn.style.background = 'var(--accent)';
+                        alert              
+                }, 1000);
+            } else {
+                cdRunning = false;
+                btn.innerText = 'เริ่มต่อ';
+                btn.style.background = 'var(--accent)';
+                clearInterval(cdInterval);
+            }
+        }
+
+        function resetCountdown() {
+            clearInterval(cdInterval);
+            cdRunning = false;
+            const input = document.getElementById('timer-input');
+            input.disabled = false;
+            cdSeconds = (parseInt(input.value) || 5) * 60;
+            document.getElementById('cd-display').innerText = formatCdTime(cdSeconds);
+            const btn = document.getElementById('cd-start-btn');
+            btn.innerText = Start counting:      btn.style.background = 'var(--accent)';
+        }
+
+        // Id('timer-input').addEventListener('change', (e) => {
+            if (!cdRunning) {
+                cdSeconds = (parseInt(e.target.value) || 5) * 60;
+                document.getElementById('cd-display').innerText = formatCdTime(cdSeconds);
+            }
+        });
+    </script>
+</body>
+</html>
+
